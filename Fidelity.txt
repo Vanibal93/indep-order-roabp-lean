@@ -1,0 +1,354 @@
+@[reducible] def Indep.F : Type :=
+ZMod 2
+structure Indep.Graph.Link (n L : ℕ) (K : ℝ) : Type
+number of parameters: 3
+fields:
+  Indep.Graph.Link.left : Fin (n * L) → Fin n
+  Indep.Graph.Link.right : Fin (n * L) → Fin n
+  Indep.Graph.Link.simple : Function.Injective fun e => (self.left e, self.right e)
+  Indep.Graph.Link.leftRegular : ∀ (v : Fin n), {e | self.left e = v}.card = L
+  Indep.Graph.Link.rightRegular : ∀ (v : Fin n), {e | self.right e = v}.card = L
+  Indep.Graph.Link.mixing : ∀ (S U : Finset (Fin n)),
+      |↑{e | self.left e ∈ S ∧ self.right e ∈ U}.card - ↑L * ↑S.card * ↑U.card / ↑n| ≤ K * √↑L * √(↑S.card * ↑U.card)
+constructor:
+  Indep.Graph.Link.mk {n L : ℕ} {K : ℝ} (left right : Fin (n * L) → Fin n)
+    (simple : Function.Injective fun e => (left e, right e)) (leftRegular : ∀ (v : Fin n), {e | left e = v}.card = L)
+    (rightRegular : ∀ (v : Fin n), {e | right e = v}.card = L)
+    (mixing :
+      ∀ (S U : Finset (Fin n)),
+        |↑{e | left e ∈ S ∧ right e ∈ U}.card - ↑L * ↑S.card * ↑U.card / ↑n| ≤ K * √↑L * √(↑S.card * ↑U.card)) :
+    Indep.Graph.Link n L K
+structure Indep.Graph.Cycle (n L : ℕ) (K : ℝ) : Type
+number of parameters: 3
+fields:
+  Indep.Graph.Cycle.nv : 0 < n
+  Indep.Graph.Cycle.degree : 0 < L
+  Indep.Graph.Cycle.nonneg : 0 ≤ K
+  Indep.Graph.Cycle.large : 200 * Real.log (↑n * ↑L) ≤ ↑L
+  Indep.Graph.Cycle.link : Fin 3 → Indep.Graph.Link n L K
+constructor:
+  Indep.Graph.Cycle.mk {n L : ℕ} {K : ℝ} (nv : 0 < n) (degree : 0 < L) (nonneg : 0 ≤ K)
+    (large : 200 * Real.log (↑n * ↑L) ≤ ↑L) (link : Fin 3 → Indep.Graph.Link n L K) : Indep.Graph.Cycle n L K
+@[reducible] def Indep.Vertex : ℕ → Type :=
+fun n => Fin 3 × Fin n
+@[reducible] def Indep.Graph.Edge : ℕ → ℕ → Type :=
+fun n L => Fin 3 × Fin (n * L)
+def Indep.Graph.endpoint : {n L : ℕ} →
+  {K : ℝ} → Indep.Graph.Cycle n L K → Indep.Graph.Edge n L → Bool → Indep.Vertex n :=
+fun {n L} {K} G e b => if b = true then (e.1 + 1, (G.link e.1).right e.2) else (e.1, (G.link e.1).left e.2)
+def Indep.avg : {Ω : Type} → [Fintype Ω] → (Ω → ℝ) → ℝ :=
+fun {Ω} [Fintype Ω] f => (∑ w, f w) / ↑(Fintype.card Ω)
+def Indep.flag : Prop → ℝ :=
+fun P => if P then 1 else 0
+@[reducible] def Indep.B.Owners : ℕ → ℕ → Type :=
+fun n L => Indep.Graph.Edge n L → Bool
+def Indep.B.owner : {n L : ℕ} →
+  {K : ℝ} → Indep.Graph.Cycle n L K → Indep.B.Owners n L → Indep.Graph.Edge n L → Indep.Vertex n :=
+fun {n L} {K} G o e => Indep.Graph.endpoint G e (o e)
+@[reducible] def Indep.B.Owned : {n L : ℕ} →
+  {K : ℝ} → Indep.Graph.Cycle n L K → Indep.B.Owners n L → Indep.Vertex n → Type :=
+fun {n L} {K} G o v => { e // Indep.B.owner G o e = v }
+def Indep.B.d : {n L : ℕ} → {K : ℝ} → Indep.Graph.Cycle n L K → Indep.B.Owners n L → Indep.Vertex n → ℕ :=
+fun {n L} {K} G o v => Fintype.card (Indep.B.Owned G o v)
+@[reducible] def Indep.B.Sides : {n L : ℕ} → {K : ℝ} → Indep.Graph.Cycle n L K → Indep.B.Owners n L → Type :=
+fun {n L} {K} G o => (v : Indep.Vertex n) → Indep.Bits (Indep.B.d G o v)
+@[reducible] def Indep.B.Shuffles : {n L : ℕ} → {K : ℝ} → Indep.Graph.Cycle n L K → Indep.B.Owners n L → Type :=
+fun {n L} {K} G o => (v : Indep.Vertex n) → Equiv.Perm (Fin (Indep.B.d G o v))
+def Indep.B.numBits : {k : ℕ} → Indep.Bits k → Bool → ℕ :=
+fun {k} x b => {i | x i = b}.card
+def Indep.B.pairsAt : {k : ℕ} → Indep.Bits k → ℕ :=
+fun {k} x => min (Indep.B.numBits x true) (Indep.B.numBits x false)
+@[reducible] def Indep.B.Tickets : {n L : ℕ} →
+  {K : ℝ} → (G : Indep.Graph.Cycle n L K) → (o : Indep.B.Owners n L) → Indep.B.Sides G o → Type :=
+fun {n L} {K} G o x => (v : Indep.Vertex n) × Fin (Indep.B.pairsAt (x v))
+def Indep.B.pos : {k : ℕ} → (x : Indep.Bits k) → Fin (Indep.B.pairsAt x) → Bool → Fin k :=
+fun {k} x i b => ⟨2 * ↑i + b.toNat, ⋯⟩
+def Indep.B.rawEnd : {n L : ℕ} →
+  {K : ℝ} →
+    (G : Indep.Graph.Cycle n L K) →
+      (o : Indep.B.Owners n L) →
+        (x : Indep.B.Sides G o) → Indep.B.Shuffles G o → Indep.B.Tickets G o x → Bool → Indep.Graph.Edge n L :=
+fun {n L} {K} G o x π t b => Indep.B.edge G o t.fst ((π t.fst) (Indep.B.pos (x t.fst) t.snd b))
+def Indep.B.joint : {n L : ℕ} →
+  {K : ℝ} →
+    (G : Indep.Graph.Cycle n L K) →
+      ((o : Indep.B.Owners n L) → (x : Indep.B.Sides G o) → Indep.B.Shuffles G o → (Indep.B.Tickets G o x → Bool) → ℝ) →
+        ℝ :=
+fun {n L} {K} G f => Indep.avg fun o => Indep.avg fun x => Indep.avg fun π => Indep.avg fun signs => f o x π signs
+Indep.B.joint_one {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) : (Indep.B.joint G fun x x_1 x_2 x_3 => 1) = 1
+Indep.B.sideEquiv {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L) :
+  (Indep.Graph.Edge n L → Bool) ≃ Indep.B.Sides G o
+Indep.B.rawEnd_inj {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L) (x : Indep.B.Sides G o)
+  (π : Indep.B.Shuffles G o) : Function.Injective fun p => Indep.B.rawEnd G o x π p.1 p.2
+Indep.B.Law.sideSubset (d r : ℕ) (hr : r ≤ d) : Indep.B.Law.atCount d r ≃ Indep.Matching.Small d (min r (d - r))
+Indep.Matching.matching_law {d r : ℕ} (k : ℕ) (hk : k ≤ d) (hr : r = min k (d - k)) (t : Indep.Matching.Direct d r) :
+  1 / ↑(Fintype.card (Indep.Matching.Direct d r)) = ↑r.factorial * ↑(d - 2 * r).factorial / ↑d.factorial ∧
+    ↑(Fintype.card ↑(Set.range (Indep.Matching.pack t))) / ↑(Fintype.card (Indep.Matching.Shuffle d r)) =
+      ↑r.factorial * ↑(d - 2 * r).factorial / ↑d.factorial
+Indep.B.Law.direct_probability {k : ℕ} (x : Indep.Bits k) (t : Indep.Matching.Direct k (Indep.B.pairsAt x)) :
+  (Indep.chance fun p => ((Indep.B.Law.decode x) p).fst = t) =
+    1 / ↑(Fintype.card (Indep.Matching.Small k (Indep.B.pairsAt x))) *
+      (1 / ↑(Fintype.card (↥↑t.fst ↪ Indep.Matching.Big t.fst)))
+Indep.B.Law.local_pair {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L) (x : Indep.B.Sides G o)
+  (π : Indep.B.Shuffles G o) (s : Indep.B.Tickets G o x → Bool) (v : Indep.Vertex n) (i : Fin (Indep.B.pairsAt (x v))) :
+  have t := (Indep.B.Law.jointDecode G o x) (π, s) v;
+  have b := Indep.B.flipIf (Indep.B.Law.firstIsX (x v)) (s ⟨v, i⟩);
+  Indep.B.rawEnd G o x π ⟨v, i⟩ b = Indep.B.edge G o v ↑(t.snd.1 i) ∧
+    (Indep.B.rawEnd G o x π ⟨v, i⟩ !b) = Indep.B.edge G o v ↑(t.fst.snd (t.snd.1 i))
+Indep.B.Law.leftovers {k : ℕ} (x : Indep.Bits k) (p : Indep.B.Law.Toss x) (i : Fin (k - 2 * Indep.B.pairsAt x)) :
+  p.1 (Indep.B.Law.slotMap x (Sum.inr (Sum.inr i))) = ↑↑(((Indep.B.Law.decode x) p).snd.2.1 i)
+Indep.B.Law.independent_matching_law {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L)
+  (x : Indep.B.Sides G o) (f : ((v : Indep.Vertex n) → Indep.B.Law.Results (x v)) → ℝ) :
+  (Indep.avg fun π => Indep.avg fun s => f ((Indep.B.Law.jointDecode G o x) (π, s))) = Indep.avg f
+Indep.Graph.cycle_ownership {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) :
+  (Indep.chance fun w => ∃ i, Indep.pairs (Indep.Graph.incident G) (Indep.Graph.side G) w i < 2 * (↑n * ↑L) / 5) ≤
+    6 * ↑n * Real.exp (-↑L / 100)
+Indep.B.joint_mass {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) :
+  (Indep.avg fun o => Indep.avg fun x => Indep.flag (Indep.B.missing G o x)) ≤ 6 * ↑n * Real.exp (-↑L / 100)
+@[reducible] def Indep.B.Two : ℕ → Type :=
+fun L => { s // s.card = 2 }
+@[reducible] def Indep.B.Test : ℕ → ℕ → Type :=
+fun n L => Option (Fin n × Indep.B.Two L)
+@[reducible] def Indep.B.Triple : ℕ → ℕ → Type :=
+fun n L => Indep.B.Test n L × Indep.B.Test n L × Indep.B.Test n L
+@[reducible] def Indep.B.Var : ℕ → ℕ → Type :=
+fun n L => Indep.Graph.Edge n L ⊕ Fin 3 × (Bool ⊕ Indep.B.Test n L)
+@[reducible] def Indep.B.Poly : ℕ → ℕ → Type :=
+fun n L => MvPolynomial (Indep.B.Var n L) Indep.F
+def Indep.B.selector : {n L : ℕ} → Fin 3 → Indep.B.Test n L → Indep.B.Var n L :=
+fun {n L} i a => Sum.inr (i, Sum.inr a)
+def Indep.B.privateVar : {n L : ℕ} → Fin 3 → Bool → Indep.B.Var n L :=
+fun {n L} i b => Sum.inr (i, Sum.inl b)
+def Indep.B.edgeVar : {n L : ℕ} → Indep.Graph.Edge n L → Indep.B.Var n L :=
+fun {n L} e => Sum.inl e
+def Indep.B.diff : {n L : ℕ} → {K : ℝ} → Indep.Graph.Cycle n L K → Fin 3 → Indep.B.Test n L → Indep.B.Poly n L :=
+fun {n L} {K} G i x =>
+  match x with
+  | none => MvPolynomial.X (Indep.B.privateVar i true) + MvPolynomial.X (Indep.B.privateVar i false)
+  | some (v, s) => ∑ k ∈ ↑s, MvPolynomial.X (Indep.B.edgeVar ((Indep.Graph.incident G (i, v)) k))
+def Indep.B.E : {n L : ℕ} → {K : ℝ} → Indep.Graph.Cycle n L K → Fin 3 → Indep.B.Test n L → Indep.B.Poly n L :=
+fun {n L} {K} G i a => MvPolynomial.X (Indep.B.selector i a) * Indep.B.diff G i a
+def Indep.B.raw : {n L : ℕ} → {K : ℝ} → Indep.Graph.Cycle n L K → Fin 3 → Indep.B.Poly n L :=
+fun {n L} {K} G i => ∏ a, (1 + Indep.B.E G i a)
+def Indep.B.ml : {n L : ℕ} → Indep.B.Poly n L → Indep.B.Poly n L :=
+fun {n L} f => ∑ u, MvPolynomial.C ((MvPolynomial.eval u) f) * ∏ v, (1 + MvPolynomial.X v + MvPolynomial.C (u v))
+def Indep.B.P : {n L : ℕ} → {K : ℝ} → Indep.Graph.Cycle n L K → Fin 3 → Indep.B.Poly n L :=
+fun {n L} {K} G i => Indep.B.ml (Indep.B.raw G i)
+def Indep.B.Q : {n L : ℕ} → {K : ℝ} → Indep.Graph.Cycle n L K → Indep.B.Triple n L → Indep.B.Poly n L :=
+fun {n L} {K} G a => Indep.B.E G 0 a.1 * Indep.B.E G 1 a.2.1 * Indep.B.E G 2 a.2.2
+def Indep.B.boolean : {n L : ℕ} → Indep.B.Var n L → Indep.B.Poly n L :=
+fun {n L} v => MvPolynomial.X v ^ 2 - MvPolynomial.X v
+structure Indep.B.ABP (n L : ℕ) : Type
+number of parameters: 2
+fields:
+  Indep.B.ABP.width : ℕ
+  Indep.B.ABP.positive : 0 < self.width
+  Indep.B.ABP.order : List (Indep.B.Var n L)
+  Indep.B.ABP.once : self.order.Nodup
+  Indep.B.ABP.allVars : ∀ (v : Indep.B.Var n L), v ∈ self.order
+  Indep.B.ABP.step : Indep.B.Var n L → Matrix (Fin self.width) (Fin self.width) (Polynomial Indep.F)
+  Indep.B.ABP.src : Fin self.width
+  Indep.B.ABP.dst : Fin self.width
+constructor:
+  Indep.B.ABP.mk {n L : ℕ} (width : ℕ) (positive : 0 < width) (order : List (Indep.B.Var n L)) (once : order.Nodup)
+    (allVars : ∀ (v : Indep.B.Var n L), v ∈ order)
+    (step : Indep.B.Var n L → Matrix (Fin width) (Fin width) (Polynomial Indep.F)) (src dst : Fin width) :
+    Indep.B.ABP n L
+def Indep.B.ABP.layer : {n L : ℕ} →
+  (A : Indep.B.ABP n L) →
+    Indep.B.Var n L → Matrix (Fin A.width) (Fin A.width) (MvPolynomial (Indep.B.Var n L) Indep.F) :=
+fun {n L} A v => (Polynomial.eval₂RingHom MvPolynomial.C (MvPolynomial.X v)).mapMatrix (A.step v)
+def Indep.B.ABP.output : {n L : ℕ} → Indep.B.ABP n L → Indep.B.Poly n L :=
+fun {n L} A => (List.map A.layer A.order).prod A.src A.dst
+structure Indep.B.Certificate {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) : Type
+number of parameters: 4
+fields:
+  Indep.B.Certificate.sizes : Fin 3 → ℕ
+  Indep.B.Certificate.main : (i : Fin 3) → Fin (self.sizes i) → Indep.B.ABP n L
+  Indep.B.Certificate.R : Indep.B.Triple n L → Indep.B.Poly n L
+  Indep.B.Certificate.Bv : Indep.B.Var n L → Indep.B.Poly n L
+  Indep.B.Certificate.identity : 1 =
+      ∑ i, ∑ j, (self.main i j).output * Indep.B.P G i + ∑ a, self.R a * Indep.B.Q G a +
+        ∑ v, self.Bv v * Indep.B.boolean v
+constructor:
+  Indep.B.Certificate.mk {n L : ℕ} {K : ℝ} {G : Indep.Graph.Cycle n L K} (sizes : Fin 3 → ℕ)
+    (main : (i : Fin 3) → Fin (sizes i) → Indep.B.ABP n L) (R : Indep.B.Triple n L → Indep.B.Poly n L)
+    (Bv : Indep.B.Var n L → Indep.B.Poly n L)
+    (identity :
+      1 = ∑ i, ∑ j, (main i j).output * Indep.B.P G i + ∑ a, R a * Indep.B.Q G a + ∑ v, Bv v * Indep.B.boolean v) :
+    Indep.B.Certificate G
+@[reducible] def Indep.B.Certificate.Idx : {n L : ℕ} →
+  {K : ℝ} → {G : Indep.Graph.Cycle n L K} → Indep.B.Certificate G → Type :=
+fun {n L} {K} {G} D => (i : Fin 3) × Fin (D.sizes i)
+def Indep.B.Certificate.term : {n L : ℕ} →
+  {K : ℝ} → {G : Indep.Graph.Cycle n L K} → (D : Indep.B.Certificate G) → D.Idx → Indep.B.ABP n L :=
+fun {n L} {K} {G} D j => D.main j.fst j.snd
+def Indep.B.Certificate.s : {n L : ℕ} → {K : ℝ} → {G : Indep.Graph.Cycle n L K} → Indep.B.Certificate G → ℕ :=
+fun {n L} {K} {G} D => ∑ i, D.sizes i
+def Indep.B.Certificate.W : {n L : ℕ} → {K : ℝ} → {G : Indep.Graph.Cycle n L K} → Indep.B.Certificate G → ℕ :=
+fun {n L} {K} {G} D => Finset.univ.sup fun j => (D.term j).width
+def Indep.B.Certificate.W_tot : {n L : ℕ} → {K : ℝ} → {G : Indep.Graph.Cycle n L K} → Indep.B.Certificate G → ℕ :=
+fun {n L} {K} {G} D => ∑ j, (D.term j).width
+def Indep.B.Certificate.paperCost : {n L : ℕ} → {K : ℝ} → {G : Indep.Graph.Cycle n L K} → Indep.B.Certificate G → ℕ :=
+fun {n L} {K} {G} D => max D.s D.W
+Indep.B.Certificate.nonempty {n L : ℕ} {K : ℝ} {G : Indep.Graph.Cycle n L K} (D : Indep.B.Certificate G) :
+  Nonempty D.Idx
+Indep.B.Certificate.s_pos {n L : ℕ} {K : ℝ} {G : Indep.Graph.Cycle n L K} (D : Indep.B.Certificate G) : 0 < D.s
+Indep.B.Certificate.W_pos {n L : ℕ} {K : ℝ} {G : Indep.Graph.Cycle n L K} (D : Indep.B.Certificate G) : 0 < D.W
+Indep.B.Certificate.cost_le {n L : ℕ} {K : ℝ} {G : Indep.Graph.Cycle n L K} (D : Indep.B.Certificate G) :
+  D.paperCost ≤ D.W_tot
+Indep.B.variable_count {n L : ℕ} (hl : 0 < L) : Fintype.card (Indep.B.Var n L) = Indep.B.varCount (n * L) L
+Indep.B.no_solution {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (u : Indep.B.Var n L → Indep.F)
+  (h : ∀ (i : Fin 3), (MvPolynomial.eval u) (Indep.B.P G i) = 0)
+  (hq : ∀ (a : Indep.B.Triple n L), (MvPolynomial.eval u) (Indep.B.Q G a) = 0) : False
+Indep.B.primary_multilinear {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (i : Fin 3) (v : Indep.B.Var n L) :
+  MvPolynomial.degreeOf v (Indep.B.P G i) ≤ 1
+Indep.B.generators_le {n L : ℕ} (hl : 1 ≤ L) :
+  3 + Fintype.card (Indep.B.Triple n L) + Fintype.card (Indep.B.Var n L) ≤
+    3 + Indep.B.varCount (n * L) L ^ 3 + Indep.B.varCount (n * L) L
+Indep.B.Stars.primary_formula {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (i : Fin 3) :
+  Indep.B.P G i = Indep.B.Affine.expression (Indep.B.Stars.place G i) (Indep.B.Stars.coeff G i)
+Indep.B.Stars.primary_abp {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (i : Fin 3) :
+  ∃ A, A.width = 2 ^ (2 * L) ∧ A.output = Indep.B.P G i
+Indep.B.Paths.triple_abp {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (t : Indep.B.Triple n L)
+  (l : List (Indep.B.Var n L)) (once : l.Nodup) (allVars : ∀ (v : Indep.B.Var n L), v ∈ l) :
+  ∃ A, A.width = 8 ∧ A.order = l ∧ A.output = Indep.B.Q G t
+Indep.B.Paths.boolean_abp {n L : ℕ} (v : Indep.B.Var n L) (l : List (Indep.B.Var n L)) (once : l.Nodup)
+  (allVars : ∀ (x : Indep.B.Var n L), x ∈ l) : ∃ A, A.width = 1 ∧ A.order = l ∧ A.output = Indep.B.boolean v
+Indep.B.star_width_poly {n L : ℕ} {K CL : ℝ} (G : Indep.Graph.Cycle n L K) (hu : ↑L ≤ CL * Indep.B.log₂ ↑(n * L)) :
+  2 ^ (2 * L) ≤ Indep.B.varCount (n * L) L ^ (2 * ⌈CL⌉₊)
+Indep.B.Stars.polynomial_formula {n L : ℕ} {K CL : ℝ} (G : Indep.Graph.Cycle n L K) (i : Fin 3)
+  (hu : ↑L ≤ CL * Indep.B.log₂ ↑(n * L)) :
+  Indep.B.Stars.formulaSize G i ≤ 11 * Indep.B.varCount (n * L) L ^ (2 * ⌈CL⌉₊ + 1)
+Indep.B.Stars.listing_bound {n L : ℕ} {K CL : ℝ} (G : Indep.Graph.Cycle n L K) (hu : ↑L ≤ CL * Indep.B.log₂ ↑(n * L)) :
+  have M := Indep.B.varCount (n * L) L;
+  Indep.B.Stars.listingSize G ≤ 33 * M ^ (2 * ⌈CL⌉₊ + 1) + 17 * M ^ 3 + 5 * M
+def Indep.eta : ℝ :=
+1 / 12288
+def Indep.rho : ℝ :=
+Indep.eta / 24 * √(Indep.eta / 2)
+def Indep.C₀ : ℕ :=
+⌈16 / Indep.rho ^ 2⌉₊
+def Indep.u₀ : ℕ → ℝ :=
+fun W => Real.log (2 * ↑W) / Real.log 2
+def Indep.blockSize : ℕ → ℕ :=
+fun W => ⌈↑Indep.C₀ * Indep.u₀ W ^ 2⌉₊
+def Indep.blockCount : ℕ → ℕ → ℕ :=
+fun N W => N / Indep.blockSize W
+def Indep.B.log₂ : ℝ → ℝ :=
+fun x => Real.log x / Real.log 2
+def Indep.B.power : ℝ → ℝ :=
+fun x => 2 ^ x
+def Indep.B.root : ℝ → ℝ :=
+fun x => x ^ (1 / 3)
+def Indep.B.rate : ℝ :=
+Indep.eta / 96
+def Indep.B.factor : ℝ :=
+8 * (↑Indep.C₀ + 1)
+def Indep.B.exponent : ℝ → ℝ :=
+fun CL => Indep.B.rate / (2 * Indep.B.factor * (6 * CL + 9))
+def Indep.B.threshold : ℝ → ℕ :=
+fun K => ⌈max 13 (max (Real.exp ((640 * K) ^ 2)) ((10000000 * Indep.B.factor) ^ 3))⌉₊
+structure Indep.B.CutOrder {n L : ℕ} (A : Indep.B.ABP n L) (i : Fin 3) (b m : ℕ) : Type
+number of parameters: 6
+fields:
+  Indep.B.CutOrder.blocks : Fin (m + 1) → List (Indep.B.Var n L)
+  Indep.B.CutOrder.flat : (List.ofFn self.blocks).flatten = A.order
+  Indep.B.CutOrder.full : ∀ (j : Fin m), (Indep.B.groupEdges i (self.blocks j.castSucc)).card = b
+  Indep.B.CutOrder.tail : (Indep.B.groupEdges i (self.blocks (Fin.last m))).card < b
+constructor:
+  Indep.B.CutOrder.mk {n L : ℕ} {A : Indep.B.ABP n L} {i : Fin 3} {b m : ℕ}
+    (blocks : Fin (m + 1) → List (Indep.B.Var n L)) (flat : (List.ofFn blocks).flatten = A.order)
+    (full : ∀ (j : Fin m), (Indep.B.groupEdges i (blocks j.castSucc)).card = b)
+    (tail : (Indep.B.groupEdges i (blocks (Fin.last m))).card < b) : Indep.B.CutOrder A i b m
+def Indep.B.cut : {n L b : ℕ} → (A : Indep.B.ABP n L) → (i : Fin 3) → 0 < b → Indep.B.CutOrder A i b (n * L / b) :=
+fun {n L b} A i hb => Classical.choice ⋯
+def Indep.B.live : {n L : ℕ} →
+  {K : ℝ} →
+    (G : Indep.Graph.Cycle n L K) →
+      (o : Indep.B.Owners n L) →
+        (x : Indep.B.Sides G o) →
+          Indep.B.Shuffles G o → (Indep.B.Tickets G o x → Bool) → Fin 3 → Indep.B.Var n L → Option Bool :=
+fun {n L} {K} G o x π s i v =>
+  match Indep.B.used G o x π v with
+  | none => none
+  | some (t, b) => if t.fst.1 = i then none else some (decide (s t = b))
+def Indep.Live.imbalance : {V : Type} → {w m : ℕ} → Indep.Program V w m → (V → Option Bool) → ℕ :=
+fun {V} {w m} P side =>
+  ∑ j,
+    ((Indep.Live.positions P side j.castSucc true).card - (Indep.Live.positions P side j.castSucc false).card +
+      ((Indep.Live.positions P side j.castSucc false).card - (Indep.Live.positions P side j.castSucc true).card))
+def Indep.B.imbalance : {n L : ℕ} →
+  {K : ℝ} →
+    (G : Indep.Graph.Cycle n L K) →
+      (o : Indep.B.Owners n L) →
+        (x : Indep.B.Sides G o) →
+          Indep.B.Shuffles G o →
+            (Indep.B.Tickets G o x → Bool) →
+              {b m : ℕ} → {i : Fin 3} → {A : Indep.B.ABP n L} → Indep.B.CutOrder A (i + 1) b m → ℕ :=
+fun {n L} {K} G o x π s {b m} {i} {A} D => Indep.Live.imbalance D.program (Indep.B.live G o x π s i)
+Indep.B.restrictCert {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L) (x : Indep.B.Sides G o)
+  (π : Indep.B.Shuffles G o) (s : Indep.B.Tickets G o x → Bool) {b : ℕ} (C : Indep.B.Certificate G) (hb : 0 < b) :
+  Indep.Restricted C.Idx (Indep.B.Triple n L) (Indep.B.Var n L) (n * L / b)
+Indep.B.actual_imbalance {n L m b : ℕ} {K : ℝ} {i : Fin 3} {A : Indep.B.ABP n L} (D : Indep.B.CutOrder A (i + 1) b m)
+  (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L) (x : Indep.B.Sides G o) (π : Indep.B.Shuffles G o)
+  (s : Indep.B.Tickets G o x → Bool) : ↑(Indep.B.imbalance G o x π s D) = ∑ j, |∑ t, Indep.B.effect D G o x π j t (s t)|
+Indep.B.owner_failure {n L m b : ℕ} {K : ℝ} {i : Fin 3} {A : Indep.B.ABP n L} (D : Indep.B.CutOrder A (i + 1) b m)
+  (G : Indep.Graph.Cycle n L K) (hfull : m * b ≤ n * L) (ht : 20 * b ≤ n * L)
+  (mix : 256 * ↑b / (↑n * ↑L) + 16 * K / √↑L ≤ 1 / 20) :
+  (Indep.chance fun o => ¬Indep.B.ownersOK D G o) ≤ Real.exp (-↑(n * L) / 80)
+Indep.B.mean_Z {n L m b : ℕ} {K : ℝ} {i : Fin 3} {A : Indep.B.ABP n L} (D : Indep.B.CutOrder A (i + 1) b m)
+  (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L) (h : Indep.B.ownersOK D G o) :
+  ↑(n * L) / 1536 ≤ ∑ v, Indep.B.Local.mean (Indep.B.payments D G o v)
+Indep.B.crossing_tail {n L m b : ℕ} {K : ℝ} {i : Fin 3} {A : Indep.B.ABP n L} (D : Indep.B.CutOrder A (i + 1) b m)
+  (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L) (h : Indep.B.ownersOK D G o) :
+  (Indep.avg fun x => Indep.avg fun π => Indep.flag (Indep.B.Z G o x π (Indep.B.payments D G o) < ↑(n * L) / 3072)) ≤
+    Indep.B.crossProb (n * L)
+Indep.B.Z_count {n L m b : ℕ} {K : ℝ} {i : Fin 3} {A : Indep.B.ABP n L} (D : Indep.B.CutOrder A (i + 1) b m)
+  (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L) (x : Indep.B.Sides G o) (π : Indep.B.Shuffles G o) :
+  Indep.B.Z G o x π (Indep.B.payments D G o) = ↑(Fintype.card (Indep.B.Crossing D G o x π))
+Indep.B.orientation_bound {n L m b : ℕ} {K : ℝ} {i : Fin 3} {A : Indep.B.ABP n L} (D : Indep.B.CutOrder A (i + 1) b m)
+  (G : Indep.Graph.Cycle n L K) (o : Indep.B.Owners n L) (x : Indep.B.Sides G o) (π : Indep.B.Shuffles G o) (hb : 0 < b)
+  (mass : m * b ≤ n * L) (good : ↑(n * L) / 3072 ≤ Indep.B.Z G o x π (Indep.B.payments D G o)) :
+  (Indep.avg fun s => Indep.flag (Indep.B.failure G o x π s D)) ≤ Real.exp (-Indep.B.rate * ↑m)
+Indep.B.total_loss {m N : ℕ} (hm : m ≤ N) :
+  Real.exp (-↑N / 80) +
+      (1 - Real.exp (-↑N / 80)) * (Indep.B.crossProb N + (1 - Indep.B.crossProb N) * Indep.B.signProb m) ≤
+    Indep.B.crossProb N + Indep.B.signProb m
+Indep.B.block_budget {N W : ℕ} (hw : 1 ≤ W) : Indep.C₀ * Indep.blockCount N W ≤ N ∧ Indep.blockCount N W ≤ N / Indep.C₀
+Indep.B.strict_dominance {N W : ℕ} (hn : 0 < N) (hw : 1 ≤ W) :
+  Real.exp (-↑N / (15 * 3072 ^ 2)) < Real.exp (-Indep.eta * ↑(Indep.blockCount N W) / 96)
+Indep.B.unconditional {n L W : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (hN : Indep.B.threshold K ≤ n * L) (hw : 1 ≤ W)
+  (low : ↑W < Indep.B.power (Indep.B.root ↑(n * L))) (A : Indep.B.ABP n L) (i : Fin 3)
+  (D : Indep.B.CutOrder A (i + 1) (Indep.blockSize W) (Indep.blockCount (n * L) W)) :
+  (Indep.B.joint G fun o x π s => Indep.flag (Indep.B.failure G o x π s D)) ≤
+    Indep.B.crossProb (n * L) + Indep.B.signProb (Indep.blockCount (n * L) W)
+Indep.B.unconditional_per_order_tail {n L W : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K)
+  (hN : Indep.B.threshold K ≤ n * L) (hw : 1 ≤ W) (low : ↑W < Indep.B.power (Indep.B.root ↑(n * L)))
+  (A : Indep.B.ABP n L) (i : Fin 3) :
+  have N := n * L;
+  have m := Indep.blockCount N W;
+  have D := Indep.B.cut A (i + 1) ⋯;
+  (Indep.B.joint G fun o x π s => Indep.flag (↑(Indep.B.imbalance G o x π s D) < 2 * ↑m * Indep.u₀ W + 2 * ↑m)) ≤
+      Real.exp (-↑N / (15 * 3072 ^ 2)) + Real.exp (-Indep.eta * ↑m / 96) ∧
+    Real.exp (-↑N / (15 * 3072 ^ 2)) + Real.exp (-Indep.eta * ↑m / 96) ≤ 2 * Real.exp (-Indep.eta * ↑m / 96)
+Indep.B.union_small {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) {m : ℕ} (hN : Indep.B.threshold K ≤ n * L) {s : ℕ}
+  (hs : ↑s < Real.exp (Indep.B.rate * ↑m) / 4) :
+  6 * ↑n * Real.exp (-↑L / 100) + 2 * ↑s * Real.exp (-Indep.B.rate * ↑m) < 1
+Indep.B.rank_conflict {m s : ℕ} (hs : ↑s < Real.exp (Indep.B.rate * ↑m) / 4) (hh : 2 ^ (2 * m) ≤ s) : False
+Indep.B.cost_from_tails {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (C : Indep.B.Certificate G)
+  (hN : Indep.B.threshold K ≤ n * L) (ht : Indep.B.TailBound G (Indep.blockSize C.W) (Indep.blockCount (n * L) C.W)) :
+  Real.exp (Indep.B.rate * ↑(Indep.blockCount (n * L) C.W)) / 4 ≤ ↑C.s
+Indep.B.bound_in_N {n L : ℕ} {K : ℝ} (G : Indep.Graph.Cycle n L K) (hN : Indep.B.threshold K ≤ n * L)
+  (C : Indep.B.Certificate G) : 2 ^ (Indep.B.rate * ↑(n * L) ^ (1 / 3) / (2 * Indep.B.factor)) ≤ ↑(max C.s C.W)
+Indep.B.main_indep_order_roabp_ips_f2 {n L : ℕ} {K CL : ℝ} (G : Indep.Graph.Cycle n L K) (hC : 0 ≤ CL)
+  (hL : ↑L ≤ CL * Indep.B.log₂ ↑(n * L)) (hN : Indep.B.threshold K ≤ n * L) (C : Indep.B.Certificate G) :
+  have M := 6 * (n * L) * L + 9;
+  0 < Indep.B.exponent CL ∧
+    Fintype.card (Indep.B.Var n L) = M ∧
+      2 ^ (Indep.B.exponent CL * (↑M / Indep.B.log₂ ↑M) ^ (1 / 3)) ≤ ↑(max C.s C.W) ∧
+        2 ^ (Indep.B.exponent CL * (↑M / Indep.B.log₂ ↑M) ^ (1 / 3)) ≤ ↑C.W_tot
+'Indep.B.joint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Indep.B.Certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Indep.B.unconditional_per_order_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Indep.B.main_indep_order_roabp_ips_f2' depends on axioms: [propext, Classical.choice, Quot.sound]

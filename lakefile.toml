@@ -1,0 +1,15 @@
+name = "indep_order_roabp"
+version = "1.0.0"
+defaultTargets = ["Indep", "MilestoneB"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.37.1"
+
+[[lean_lib]]
+name = "Indep"
+
+[[lean_lib]]
+name = "MilestoneB"
