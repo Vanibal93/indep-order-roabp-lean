@@ -1,8 +1,13 @@
-# Independent-order roABP certificates over F₂
+# Independent-order roABP certificates over F₂ — v1.1 (Dec. 31, 2026)
 
 **Milestone B.** The entry point is `Indep.B.main_indep_order_roabp_ips_f2` in `Indep/Main.lean`. It proves the lower bound for every supplied graph cycle and every formal certificate, under the degree and mixing assumptions below. No probability estimate, successful restriction, rank estimate or certificate decomposition is a hypothesis of that theorem.
 
-The source manuscript is `IndepOrder_roABP_IPS_F2_v1_2026-12-30.tex`, SHA-256 `fcce04d20abaa2589cfa8bbd3f12e50cc446058f84533b8707ca5b44b4adb352`. The baseline is `indep_order_roabp_lean.zip`, SHA-256 `ceb2d4e1ad9f765469f2cffb48ab349a2652e2de69609726426c9cc63821afc8`. The 24 baseline library sources, toolchain file and dependency manifest are byte-identical to their archived versions. The default Lake targets are `Indep` and `MilestoneB`. For the full development, use `import MilestoneB`.
+| Manuscript | SHA-256 |
+|---|---|
+| `IndepOrder_roABP_IPS_F2_v1_1_2026-12-31.pdf` (9 pp.) | `a3fb38ca7106cc97773d93ece4515c410952dcdb7c2699a7779488730a6f9f4d` |
+| `IndepOrder_roABP_IPS_F2_v1_1_2026-12-31.tex` | `7df7fd24e0b421246886fb0c452361d30a78a729877e42ce2d3d17307c6a0faf` |
+
+The baseline is `indep_order_roabp_lean.zip`, SHA-256 `ceb2d4e1ad9f765469f2cffb48ab349a2652e2de69609726426c9cc63821afc8`. The 24 baseline library sources, toolchain file and dependency manifest are byte-identical to their archived versions. The default Lake targets are `Indep` and `MilestoneB`. For the full development, use `import MilestoneB`.
 
 ## Statement and scope
 
@@ -61,5 +66,5 @@ diff -u Fidelity.txt actual-fidelity.txt
 
 There are 48 component files and two import modules. The audit covers 589 source declarations comprising 340 theorems, 198 definitions, 41 abbreviations and 10 structures. These counts exclude projections, recursors and compiler-generated auxiliaries. `CheckAxioms.lean` prints each declaration's transitive axioms and rejects any dependency outside `propext`, `Classical.choice` and `Quot.sound`. `Signatures.txt` is the complete Lean type transcript. `Fidelity.txt` prints the key definitions, structure fields, theorem types and selected axiom dependencies.
 
-The clean extraction test uses a temporary Lake override pointing only to cached external dependencies. All project modules are compiled from source. The archive omits package overrides, local paths, dependency trees and build products. The workflow follows the m4 build and transcript checks, with added checks for baseline hashes and the fidelity transcript. Remote GitHub Actions was not run.
+The clean extraction test uses a temporary Lake override pointing only to cached external dependencies. All project modules are compiled from source. The archive omits package overrides, local paths, dependency trees and build products. The workflow follows the m4 build and transcript checks, with added checks for baseline hashes and the fidelity transcript. [GitHub Actions run #1](https://github.com/Vanibal93/indep-order-roabp-lean/actions/runs/52908115555) passed on commit [`abd42a2`](https://github.com/Vanibal93/indep-order-roabp-lean/commit/abd42a2d17b5e8e1faf2feb3dddeaa7832021ac0).
 
